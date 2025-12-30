@@ -1,9 +1,7 @@
 // Pulse API Service for OCR Document Processing
-// Base URL: https://dev.api.runpulse.com
-// Authentication: x-api-key header
+// Uses Edge Function to proxy requests (bypasses CORS)
 
-const PULSE_API_BASE = 'https://dev.api.runpulse.com';
-const PULSE_API_KEY = 'acdTRKvU5c7vvXsyOMw3u4t0UMDWx27hOteziddf9Wc';
+import { supabase } from "@/integrations/supabase/client";
 
 export interface PulseExtractResponse {
   markdown?: string;
@@ -28,12 +26,11 @@ export interface PulseExtractResponse {
     tier?: string;
     note?: string;
   };
-  // Large document response
   is_url?: boolean;
   url?: string;
-  // Error response
   error?: string;
   message?: string;
+  details?: string;
 }
 
 export interface ProcessedDocument {
@@ -62,8 +59,7 @@ export interface ProcessedDocument {
 }
 
 /**
- * Extract content from a document using Pulse API
- * Supports PDF, images (PNG, JPG, JPEG, WEBP, GIF, TIFF), Word (DOC, DOCX), and more
+ * Extract content from a document using Pulse API via Edge Function
  */
 export async function extractDocument(file: File): Promise<ProcessedDocument> {
   const startTime = Date.now();
@@ -72,18 +68,15 @@ export async function extractDocument(file: File): Promise<ProcessedDocument> {
   formData.append('file', file);
   
   try {
-    const response = await fetch(`${PULSE_API_BASE}/extract`, {
-      method: 'POST',
-      headers: {
-        'x-api-key': PULSE_API_KEY,
-      },
+    // Call the edge function
+    const { data, error } = await supabase.functions.invoke('pulse-extract', {
       body: formData,
     });
 
     const processingTime = Date.now() - startTime;
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+    if (error) {
+      console.error('Edge function error:', error);
       return {
         fileName: file.name,
         fileType: file.type || getFileExtension(file.name),
@@ -91,40 +84,22 @@ export async function extractDocument(file: File): Promise<ProcessedDocument> {
         uploadedAt: new Date().toISOString(),
         processingTime,
         status: 'error',
-        error: errorData.message || errorData.error || `HTTP Error: ${response.status} ${response.statusText}`,
-        rawResponse: errorData,
+        error: error.message || 'Failed to process document',
       };
     }
 
-    const data: PulseExtractResponse = await response.json();
+    const responseData = data as PulseExtractResponse;
 
-    // Handle large document response (70+ pages)
-    if (data.is_url && data.url) {
-      const s3Response = await fetch(data.url);
-      const s3Data: PulseExtractResponse = await s3Response.json();
-      
+    if (responseData.error) {
       return {
         fileName: file.name,
         fileType: file.type || getFileExtension(file.name),
         fileSize: file.size,
         uploadedAt: new Date().toISOString(),
-        processingTime: Date.now() - startTime,
-        status: 'success',
-        jobId: s3Data.job_id,
-        pageCount: s3Data.page_count,
-        extractedContent: s3Data.markdown || s3Data.content,
-        htmlContent: s3Data.html,
-        metadata: s3Data.metadata,
-        structuredData: s3Data.structured_output || s3Data.schema_data,
-        warnings: s3Data.warnings,
-        extractionUrl: s3Data.extraction_url,
-        planInfo: s3Data['plan-info'] ? {
-          pagesUsed: s3Data['plan-info'].pages_used,
-          tier: s3Data['plan-info'].tier,
-          note: s3Data['plan-info'].note,
-        } : undefined,
-        boundingBoxes: s3Data.bounding_boxes,
-        rawResponse: { ...data, ...s3Data },
+        processingTime,
+        status: 'error',
+        error: responseData.error + (responseData.details ? `: ${responseData.details}` : ''),
+        rawResponse: responseData,
       };
     }
 
@@ -135,24 +110,25 @@ export async function extractDocument(file: File): Promise<ProcessedDocument> {
       uploadedAt: new Date().toISOString(),
       processingTime,
       status: 'success',
-      jobId: data.job_id,
-      pageCount: data.page_count,
-      extractedContent: data.markdown || data.content,
-      htmlContent: data.html,
-      metadata: data.metadata,
-      structuredData: data.structured_output || data.schema_data,
-      warnings: data.warnings,
-      extractionUrl: data.extraction_url,
-      planInfo: data['plan-info'] ? {
-        pagesUsed: data['plan-info'].pages_used,
-        tier: data['plan-info'].tier,
-        note: data['plan-info'].note,
+      jobId: responseData.job_id,
+      pageCount: responseData.page_count,
+      extractedContent: responseData.markdown || responseData.content,
+      htmlContent: responseData.html,
+      metadata: responseData.metadata,
+      structuredData: responseData.structured_output || responseData.schema_data,
+      warnings: responseData.warnings,
+      extractionUrl: responseData.extraction_url,
+      planInfo: responseData['plan-info'] ? {
+        pagesUsed: responseData['plan-info'].pages_used,
+        tier: responseData['plan-info'].tier,
+        note: responseData['plan-info'].note,
       } : undefined,
-      boundingBoxes: data.bounding_boxes,
-      rawResponse: data,
+      boundingBoxes: responseData.bounding_boxes,
+      rawResponse: responseData,
     };
   } catch (error) {
     const processingTime = Date.now() - startTime;
+    console.error('Extract document error:', error);
     return {
       fileName: file.name,
       fileType: file.type || getFileExtension(file.name),
@@ -165,9 +141,6 @@ export async function extractDocument(file: File): Promise<ProcessedDocument> {
   }
 }
 
-/**
- * Get file extension from filename
- */
 function getFileExtension(filename: string): string {
   const ext = filename.split('.').pop()?.toLowerCase();
   const mimeTypes: Record<string, string> = {
@@ -185,9 +158,6 @@ function getFileExtension(filename: string): string {
   return mimeTypes[ext || ''] || `application/${ext}`;
 }
 
-/**
- * Supported file types for Pulse API
- */
 export const SUPPORTED_FILE_TYPES = [
   'application/pdf',
   'application/msword',
@@ -213,9 +183,6 @@ export const SUPPORTED_EXTENSIONS = [
   '.tif',
 ];
 
-/**
- * Format file size in human-readable format
- */
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -224,9 +191,6 @@ export function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-/**
- * Validate if file type is supported
- */
 export function isFileTypeSupported(file: File): boolean {
   const ext = '.' + file.name.split('.').pop()?.toLowerCase();
   return SUPPORTED_EXTENSIONS.includes(ext) || SUPPORTED_FILE_TYPES.includes(file.type);
