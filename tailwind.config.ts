@@ -13,6 +13,10 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -57,6 +61,18 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        cyan: {
+          50: "hsl(187 100% 95%)",
+          100: "hsl(187 100% 90%)",
+          200: "hsl(187 100% 80%)",
+          300: "hsl(187 100% 70%)",
+          400: "hsl(187 100% 60%)",
+          500: "hsl(187 100% 50%)",
+          600: "hsl(187 100% 40%)",
+          700: "hsl(187 100% 30%)",
+          800: "hsl(187 100% 20%)",
+          900: "hsl(187 100% 10%)",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -65,25 +81,31 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "pulse-glow": {
+          "0%, 100%": { boxShadow: "0 0 20px hsl(187 100% 50% / 0.2)" },
+          "50%": { boxShadow: "0 0 40px hsl(187 100% 50% / 0.4)" },
+        },
+        shimmer: {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(100%)" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
+        shimmer: "shimmer 2s infinite",
+      },
+      boxShadow: {
+        glow: "0 0 30px hsl(187 100% 50% / 0.3)",
+        "glow-lg": "0 0 50px hsl(187 100% 50% / 0.4)",
       },
     },
   },
