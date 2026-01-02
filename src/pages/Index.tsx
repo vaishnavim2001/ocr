@@ -1,10 +1,10 @@
-import React, { useState, useCallback } from 'react';
-import { Play, RotateCcw, Terminal } from 'lucide-react';
-import Header from '@/components/Header';
-import DocumentUploader from '@/components/DocumentUploader';
-import ResultsPanel from '@/components/ResultsPanel';
-import { extractDocument, ProcessedDocument } from '@/services/pulseApi';
-import { useToast } from '@/hooks/use-toast';
+import React, { useState, useCallback } from "react";
+import { Play, RotateCcw, Terminal } from "lucide-react";
+import Header from "@/components/Header";
+import DocumentUploader from "@/components/DocumentUploader";
+import ResultsPanel from "@/components/ResultsPanel";
+import { extractDocument, ProcessedDocument } from "@/services/pulseApi";
+import { useToast } from "@/hooks/use-toast";
 
 const Index: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -32,30 +32,33 @@ const Index: React.FC = () => {
       const extractionResult = await extractDocument(selectedFile);
       setResult(extractionResult);
 
-      if (extractionResult.status === 'success') {
+      if (extractionResult.status === "success") {
         toast({
-          title: 'Extraction Complete',
-          description: `Successfully processed ${extractionResult.pageCount || 'N/A'} pages in ${(extractionResult.processingTime / 1000).toFixed(2)}s`,
+          title: "Extraction Complete",
+          description: `Successfully processed ${
+            extractionResult.pageCount || "N/A"
+          } pages in ${(extractionResult.processingTime / 1000).toFixed(2)}s`,
         });
 
         // Log to console as per requirements
-        console.log('='.repeat(60));
-        console.log('PULSE API OCR EXTRACTION RESULT');
-        console.log('='.repeat(60));
+        console.log("=".repeat(60));
+        console.log("PULSE API OCR EXTRACTION RESULT");
+        console.log("=".repeat(60));
         console.log(JSON.stringify(extractionResult.rawResponse, null, 2));
-        console.log('='.repeat(60));
+        console.log("=".repeat(60));
       } else {
         toast({
-          title: 'Extraction Failed',
-          description: extractionResult.error || 'An unknown error occurred',
-          variant: 'destructive',
+          title: "Extraction Failed",
+          description: extractionResult.error || "An unknown error occurred",
+          variant: "destructive",
         });
       }
     } catch (error) {
       toast({
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to process document',
-        variant: 'destructive',
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to process document",
+        variant: "destructive",
       });
     } finally {
       setIsProcessing(false);
@@ -72,7 +75,7 @@ const Index: React.FC = () => {
     <div className="min-h-screen bg-background bg-grid">
       {/* Gradient overlay */}
       <div className="fixed inset-0 bg-gradient-to-b from-background via-background/95 to-background pointer-events-none" />
-      
+
       <div className="relative z-10">
         <Header />
 
@@ -98,7 +101,7 @@ const Index: React.FC = () => {
                 <Play className="w-5 h-5" />
                 Extract Document
               </button>
-              
+
               <button
                 onClick={handleReset}
                 className="flex items-center gap-2 px-6 py-4 rounded-xl border border-border bg-secondary text-foreground font-medium hover:bg-muted transition-colors"
@@ -118,7 +121,7 @@ const Index: React.FC = () => {
                   Extraction Results
                 </h2>
               </div>
-              
+
               <ResultsPanel result={result} />
             </section>
           )}
@@ -134,22 +137,6 @@ const Index: React.FC = () => {
             </section>
           )}
         </main>
-
-        {/* Footer */}
-        <footer className="border-t border-border py-6 px-4">
-          <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-primary">{'</'}</span>
-              <span>Document OCR PoC</span>
-              <span className="font-mono text-primary">{'>'}</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <span>Pulse API Integration</span>
-              <span className="text-border">|</span>
-              <span>Enterprise-Grade OCR</span>
-            </div>
-          </div>
-        </footer>
       </div>
     </div>
   );
