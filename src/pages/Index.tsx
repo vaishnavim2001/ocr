@@ -5,11 +5,13 @@ import DocumentUploader from "@/components/DocumentUploader";
 import ResultsPanel from "@/components/ResultsPanel";
 import { extractDocument, ProcessedDocument } from "@/services/pulseApi";
 import { useToast } from "@/hooks/use-toast";
+import { formatDocument, NormalizedDocument } from "@/lib/documentFormatter";
 
 const Index: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [result, setResult] = useState<ProcessedDocument | null>(null);
+  const [result, setResult] = useState<NormalizedDocument | null>(null);
+
   const { toast } = useToast();
 
   const handleFileSelect = useCallback((file: File) => {
@@ -30,9 +32,10 @@ const Index: React.FC = () => {
 
     try {
       const extractionResult = await extractDocument(selectedFile);
-      setResult(extractionResult);
 
       if (extractionResult.status === "success") {
+        const formattedDocument = formatDocument(extractionResult.rawResponse);
+
         toast({
           title: "Extraction Complete",
           description: `Successfully processed ${
@@ -40,12 +43,7 @@ const Index: React.FC = () => {
           } pages in ${(extractionResult.processingTime / 1000).toFixed(2)}s`,
         });
 
-        // Log to console as per requirements
-        console.log("=".repeat(60));
-        console.log("PULSE API OCR EXTRACTION RESULT");
-        console.log("=".repeat(60));
-        console.log(JSON.stringify(extractionResult.rawResponse, null, 2));
-        console.log("=".repeat(60));
+        setResult(formattedDocument);
       } else {
         toast({
           title: "Extraction Failed",
@@ -73,14 +71,12 @@ const Index: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background bg-grid">
-      {/* Gradient overlay */}
       <div className="fixed inset-0 bg-gradient-to-b from-background via-background/95 to-background pointer-events-none" />
 
       <div className="relative z-10">
         <Header />
 
         <main className="max-w-4xl mx-auto px-4 pb-16">
-          {/* Upload Section */}
           <section className="mb-8">
             <DocumentUploader
               onFileSelect={handleFileSelect}
@@ -90,7 +86,6 @@ const Index: React.FC = () => {
             />
           </section>
 
-          {/* Action Buttons */}
           {selectedFile && !isProcessing && (
             <section className="flex justify-center gap-4 mb-8 fade-in">
               <button
@@ -112,7 +107,6 @@ const Index: React.FC = () => {
             </section>
           )}
 
-          {/* Results Section */}
           {result && (
             <section className="space-y-4">
               <div className="flex items-center gap-3 mb-6">
@@ -126,7 +120,6 @@ const Index: React.FC = () => {
             </section>
           )}
 
-          {/* Empty State */}
           {!selectedFile && !result && (
             <section className="text-center py-12 fade-in">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary/50 border border-border">
