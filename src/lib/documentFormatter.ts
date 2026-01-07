@@ -10,6 +10,8 @@ export interface NormalizedDocument {
   document_type: string;
   issuer?: string;
   fields: Record<string, unknown>;
+  confidence?: number;
+  field_confidence?: Record<string, number>;
 }
 
 function formatAadhaar(raw: any): NormalizedDocument {
@@ -152,25 +154,103 @@ function extractStructuredData(rawResponse: any): Record<string, any> {
   return rawResponse || {};
 }
 
+function calculateAverageConfidence(rawResponse: any): number | undefined {
+  if (rawResponse?.structured_data?.overall_confidence) {
+    const confidence = rawResponse.structured_data.overall_confidence;
+
+    return Math.round(confidence * 1000) / 1000;
+  }
+
+  if (rawResponse?.structured_data?.confidence_scores) {
+    const scores = Object.values(rawResponse.structured_data.confidence_scores)
+      .filter((score): score is number => typeof score === "number")
+      .filter((score) => score > 0);
+
+    if (scores.length > 0) {
+      const average =
+        scores.reduce((sum, score) => sum + score, 0) / scores.length;
+
+      return Math.round(average * 1000) / 1000;
+    }
+  }
+
+  const confidenceScores: number[] = [];
+
+  const extractFromArray = (arr: any[]) => {
+    arr.forEach((item: any) => {
+      if (typeof item.average_word_confidence === "number") {
+        confidenceScores.push(item.average_word_confidence);
+      }
+    });
+  };
+
+  if (Array.isArray(rawResponse?.Text)) extractFromArray(rawResponse.Text);
+  if (Array.isArray(rawResponse?.Title)) extractFromArray(rawResponse.Title);
+  if (Array.isArray(rawResponse?.Header)) extractFromArray(rawResponse.Header);
+  if (Array.isArray(rawResponse?.Footer)) extractFromArray(rawResponse.Footer);
+
+  if (confidenceScores.length > 0) {
+    const average =
+      confidenceScores.reduce((sum, score) => sum + score, 0) /
+      confidenceScores.length;
+
+    return Math.round(average * 1000) / 1000;
+  }
+
+  return undefined;
+}
+
+function extractConfidenceScores(
+  rawResponse: any
+): Record<string, number> | undefined {
+  const scores = rawResponse?.structured_data?.confidence_scores;
+
+  if (scores && typeof scores === "object") {
+    const confidenceScores: Record<string, number> = {};
+    Object.entries(scores).forEach(([key, value]) => {
+      if (typeof value === "number" && value > 0) {
+        confidenceScores[key] = Math.round(value * 1000) / 1000;
+      }
+    });
+    return confidenceScores;
+  }
+
+  return undefined;
+}
+
 export function formatDocument(
   rawResponse: Record<string, any>
 ): NormalizedDocument {
   const structuredData = extractStructuredData(rawResponse);
+  const confidence = calculateAverageConfidence(rawResponse);
+  const field_confidence = extractConfidenceScores(rawResponse);
   const docType = detectDocumentType(structuredData);
+
+  let formatted: NormalizedDocument;
 
   switch (docType) {
     case "AADHAAR":
-      return formatAadhaar(structuredData);
+      formatted = formatAadhaar(structuredData);
+      break;
     case "PAN":
-      return formatPan(structuredData);
+      formatted = formatPan(structuredData);
+      break;
     case "DRIVING_LICENSE":
-      return formatDrivingLicense(structuredData);
+      formatted = formatDrivingLicense(structuredData);
+      break;
     case "MARKSHEET":
-      return formatMarksheet(structuredData);
+      formatted = formatMarksheet(structuredData);
+      break;
     default:
-      return {
+      formatted = {
         document_type: "UNKNOWN",
         fields: structuredData,
       };
   }
+
+  return {
+    ...formatted,
+    confidence,
+    field_confidence,
+  };
 }
